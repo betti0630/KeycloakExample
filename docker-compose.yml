@@ -1,0 +1,34 @@
+services:
+  keycloakexample.api:
+    image: ${DOCKER_REGISTRY-}keycloakexampleapi
+    build:
+      context: .
+      dockerfile: KeycloakExample.API/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - Keycloak__Authority=http://keycloak:8080/realms/BlazorWebApiRealm
+      - Keycloak__AuthorityLocal=http://localhost:18080/realms/BlazorWebApiRealm
+      - Keycloak__Audience=web-api
+
+  keycloakexample.client:
+    image: ${DOCKER_REGISTRY-}keycloakexampleclient
+    build:
+      context: .
+      dockerfile: KeycloakExample.Client/Dockerfile
+    ports:
+      - "5000:80"
+    network_mode: "bridge"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: Keycloak
+    command: start-dev
+    environment:
+      - KC_HEALTH_ENABLED=true
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+    volumes:
+      - ./.containers/identity:/opt/keycloak/data
+    ports:
+      - 18080:8080
+
