@@ -1,0 +1,52 @@
+﻿@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject HttpClient Http
+@implements IDisposable
+
+@code {
+    private bool _userSynced;
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationStateProvider.AuthenticationStateChanged += OnAuthStateChanged;
+        await SyncUser();
+    }
+
+    private async void OnAuthStateChanged(Task<AuthenticationState> task)
+    {
+        await SyncUser();
+    }
+
+    private async Task SyncUser()
+    {
+        if (_userSynced) return;
+
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        if (user.Identity is not null && user.Identity.IsAuthenticated)
+        {
+            var email = user.FindFirst(c => c.Type == "email")?.Value;
+            var name = user.Identity.Name ?? email;
+            var keycloakId = user.FindFirst(c => c.Type == "sub")?.Value;
+
+            if (!string.IsNullOrEmpty(email))
+            {
+                var userDto = new { Email = email, Name = name, KeycloakId = keycloakId };
+                try
+                {
+                    await Http.PostAsJsonAsync("api/users/sync", userDto);
+                    _userSynced = true;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"User sync failed: {ex.Message}");
+                }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthStateChanged;
+    }
+}
